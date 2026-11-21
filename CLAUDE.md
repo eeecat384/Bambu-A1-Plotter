@@ -46,8 +46,9 @@ Documented in the comment block above `makeMmTransform`. The invariants:
 - **Y0 is the FRONT of the plate**, Y increases toward the back. Source-image top maps
   to high paper Y, so the plot reads upright viewed from the front of the printer.
 - The pen sits `penOffsetY` mm ahead of the toolhead, so placing the pen at paper Y
-  means the toolhead sits at `paperY - penOffsetY`. Toolhead Y cannot go negative,
-  which makes the rear `penOffsetY` strip of the plate permanently unreachable.
+  means the toolhead sits at `paperY + penOffsetY`. The rear `penOffsetY` strip
+  cannot be reached within toolhead travel. A calibrated Zijin sheet can extend past
+  the front edge as long as the transformed toolhead coordinates stay in range.
 - The source→paper transform is computed **once** from all included paths, so every
   pass shares one registration. Do not recompute it per path or per pass.
 
@@ -64,18 +65,16 @@ math rather than patching symptoms.
 3. **Boundary check** — pen-up trace of the artwork bounding box.
 4. Plotting.
 
-Heaters are commanded off; the tool never extrudes and never loads filament. The A1's
-firmware park routine heats the nozzle on its own — that is expected, and the code
-re-issues heaters-off on resume. Do not add heating, extrusion, or a nozzle-based
-levelling step.
+The pen-only export commands heaters off and omits extrusion. The preview export
+includes synthetic E values for the Bambu Studio viewer. The A1's firmware park
+routine can heat the nozzle on its own, and the code re-issues heaters-off on resume.
+Keep the machine export free of heating, extrusion and nozzle-based levelling.
 
 ## Scope
 
-This build ships single-colour output only. Multi-colour layer separation with hatch
-fill, plotted text, QR codes, frame guides and ASCII art are deliberately absent. Some
-dead scaffolding remains (`textActive`, `applyTextOverlay`, hidden SVG-hatch
-fallbacks, colour-pass filename logic); leave it alone unless a change actually needs
-it, and do not document absent features as if they were present.
+The input modes are raster tracing and SVG path import. SVG jobs support colour
+passes and multiple sheets. Zijin paper has a separate pen-up alignment job and an
+embedded paper preview. The paper background is for preview, outside the pen paths.
 
 ## Verifying a change
 
@@ -104,10 +103,3 @@ document in two places, and the in-app "Download manual" button serves the const
 - Safety wording in the README, the manual and the app footer is deliberate. Do not
   soften the A1-only warning, the setup-hold/boundary-check instruction, or the
   liability disclaimer.
-
-## Known drift
-
-The in-app help panel (around line 1022) still refers to a pen-swap prompt on
-multi-colour plots and suggests fitting the pen before homing. Both contradict the
-current single-colour, fit-the-pen-during-the-hold workflow described everywhere else.
-Worth fixing next time that panel is touched.

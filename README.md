@@ -33,18 +33,23 @@ across the bed, or damage the printer, the pen mount, or the build surface.
 
 1. Download or clone this repository.
 2. Open `index.html` in any modern browser (Chrome, Firefox, Safari, Edge).
-3. Drop in an image (JPG / PNG / WEBP) or an SVG.
+3. Drop in an image (JPG / PNG / WEBP) or one or more SVGs.
 4. Set your **Pen Y Offset** and **Pen Down Z** (see *First-time setup* below).
 5. Check the result in **Vector preview** and **Draw simulation**.
-6. Open the **G-code** tab and click **Download**.
-7. Send the `.gcode` file to the A1 with Bambu Studio, and follow the on-machine
-   sequence in *How a plot runs*.
+6. Open the **G-code** tab and choose **下载纯走笔 G-code（SD 卡）**.
+7. Copy the file to the A1's microSD card. Open it on the printer and follow the
+   on-machine sequence in *How a plot runs*. Use the preview export for inspecting
+   paths in Bambu Studio.
 
 ## Features
 
 - **Image tracing** in three modes: Sketch (edge linework), Halftone (tone as grain
   or dots) and Lo-fi (reduced-resolution, chunky steps).
-- **SVG import** — paths are sampled directly and plotted as a single colour.
+- **SVG import** — paths are sampled directly. Import several SVGs together to
+  plot them in filename order, with a pen-up pause between sheets.
+- **Zijin paper preset (紫金纸)** — aligned SVGs use the 179 mm rules and 25-row
+  layout. A separate pen-up calibration file visits the two alignment points twice.
+- Chinese interface and [Chinese manual](docs/MANUAL.txt).
 - Pre-trace image adjustments: brightness, contrast, light-image boost
   (auto-contrast) and invert for light-on-dark sources.
 - Full machine control: bed size, placement (centered / anchored / custom), margins,
@@ -55,8 +60,8 @@ across the bed, or damage the printer, the pen mount, or the build surface.
 - **G-code output** with download and copy, plus SVG export of the traced vector.
 - Runs fully client-side. No network requests, no telemetry.
 
-Not included: multi-colour layer separation with hatch fill, plotted text, QR codes,
-frame guides and ASCII art.
+SVG stroke colours can be enabled or disabled individually. The editor takes
+images and SVG paths as input.
 
 ## What you need
 
@@ -64,7 +69,7 @@ frame guides and ASCII art.
 | --- | --- |
 | Bambu Lab A1 | This machine only — see the warning above. |
 | Pen mount | Fitted to the **front** of the toolhead. The nozzle stays in place. |
-| Bambu Studio | For sending the generated G-code to the printer. |
+| microSD card | For the pen-only G-code. Bambu Studio is optional for previewing paths. |
 | A modern browser | Chrome, Firefox, Safari or Edge. |
 | 0.4 mm nozzle profile | Set on the printer *and* in the active Bambu Studio profile. |
 | Paper | Taped down firmly on all four sides. |
@@ -120,8 +125,9 @@ box **pen up**, making no marks. Watch this closely. If the head heads for an ed
 off the visible plate, **stop the print immediately** — something is misconfigured,
 usually the Pen Y Offset.
 
-**4. Plotting.** The pen lowers and the artwork draws. A single colour is plotted, so
-there is no colour-swap stage: once plotting starts it runs straight through.
+**4. Plotting.** The pen lowers and the artwork draws. Multi-colour SVG jobs can
+pause for a pen change. Multi-sheet jobs lift the pen and pause at the end of each
+sheet so you can replace it and resume.
 
 ## Interface reference
 
@@ -129,9 +135,9 @@ One page: a settings sidebar on the left, preview and output on the right. Every
 sidebar section starts collapsed — click a section title to open it.
 
 ### Source
-Drop an image (JPG / PNG / WEBP) or an SVG, or click to browse. Images can be rotated
-90° either way before tracing. SVG paths are sampled directly and plotted as a single
-colour. *Remove image* clears the source.
+Drop an image (JPG / PNG / WEBP) or one or more SVGs, or click to browse. Images can
+be rotated 90° either way before tracing. For a multi-SVG job, select a page in the
+preview list to inspect it.
 
 ### Trace
 Converts a raster image into plotted linework.
@@ -149,6 +155,11 @@ light-on-dark sources.
 Bed size, how the artwork is placed on it (Centered, Anchored to a corner, or
 Custom), margins, and the Pen Y Offset.
 
+The default Zijin paper preset registers compatible SVGs to the printed rules.
+Its one-position mode keeps all 25 rows on the same sheet and checks the
+toolhead travel before allowing export. Switch to **普通网格** for the plain
+bed preview.
+
 ### Pen (Z-lift)
 Pen Down Z, Pen Up (safe) Z, and the setup / swap hold time.
 
@@ -157,7 +168,7 @@ Pen Down Z, Pen Up (safe) Z, and the setup / swap hold time.
   real position.
 - **Draw simulation** — the same view animated in stroke order, with play/pause, a
   scrub bar and a speed slider.
-- **G-code** — the generated file, with Download and Copy.
+- **G-code** — a pen-only SD export and a separate Bambu Studio preview export.
 
 Both preview tabs have zoom controls (−, percentage, +, Reset) above the panel. If
 the zoomed view is larger than the window, scroll to reach the rest of it.
@@ -271,7 +282,8 @@ docs/MANUAL.txt   plain-text manual, same as the in-app download
 ```
 
 There is no build step and there are no dependencies. `index.html` is self-contained:
-markup, styles and script in one file, with no external requests at runtime.
+markup, styles, script and the paper preview image in one file, with no external
+requests at runtime.
 
 ## Privacy
 
