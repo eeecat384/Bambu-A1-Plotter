@@ -4,6 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bambu A1 Plotter · 写字机</title>
+<script>
+  // 笔尖与抬落笔默认参数。修改下面的数值，保存后刷新页面。
+  const PEN_DEFAULTS = {
+    penUpZ: 7,        // 抬笔高度（mm）
+    penDownZ: 1,      // 落笔高度（mm）
+    drawFeed: 1000,    // 书写速度（mm/min）
+    travelFeed: 4500, // 空走速度（mm/min）
+    zFeed: 800,       // 升降速度（mm/min）
+  };
+  const END_EXTRA_LIFT_MM = 50; // 结束时在抬笔高度上再抬升（mm）
+</script>
 <style>
   @font-face {
     font-family: 'Pixel Operator Mono';
@@ -1019,6 +1030,11 @@
             <input type="number" id="customY" value="0" step="0.5">
           </div>
         </div>
+        <div class="pf-num-field" id="customTravelRow" style="margin-top:8px; display:none;">
+          <label for="customMachineY">机头 Y 上限（固定尺寸 SVG，mm）</label>
+          <input type="number" id="customMachineY" min="0" step="0.1" placeholder="默认使用热床深度">
+          <div class="pf-tip">可填写已在设备上验证的机头坐标。固定尺寸 SVG 的 Y 可填负数，用于有支撑的悬出纸面。</div>
+        </div>
         </div>
         <div class="pf-tip" style="margin-top:10px;">
           笔尖 Y 偏移是笔尖相对喷嘴向热床前沿伸出的距离。Y0 是热床前沿，界面上方是后沿。预览顶部的淡红区域表示当前偏移下笔尖无法到达的范围。
@@ -1032,27 +1048,27 @@
         <div class="pf-num-row">
           <div class="pf-num-field">
             <label>抬笔高度 Z（mm）</label>
-            <input type="number" id="penUpZ" value="5" step="0.1">
+            <input type="number" id="penUpZ" step="0.1">
           </div>
           <div class="pf-num-field">
             <label>落笔高度 Z（mm）</label>
-            <input type="number" id="penDownZ" value="1" step="0.1">
+            <input type="number" id="penDownZ" step="0.1">
           </div>
         </div>
         <div class="pf-num-row" style="margin-top:8px;">
           <div class="pf-num-field">
             <label>书写速度（mm/min）</label>
-            <input type="number" id="drawFeed" value="1800">
+            <input type="number" id="drawFeed">
           </div>
           <div class="pf-num-field">
             <label>空走速度（mm/min）</label>
-            <input type="number" id="travelFeed" value="4500">
+            <input type="number" id="travelFeed">
           </div>
         </div>
         <div class="pf-num-row" style="margin-top:8px;">
           <div class="pf-num-field">
             <label>升降速度（mm/min）</label>
-            <input type="number" id="zFeed" value="600">
+            <input type="number" id="zFeed">
           </div>
         </div>
         <div class="pf-field" style="margin-top:10px;">
@@ -1126,8 +1142,9 @@
           <div class="pf-gcode" id="gcodeText"></div>
           <div class="pf-gcode-actions">
             <button class="pf-btn pf-btn-primary" id="enableZijinShiftBtn" hidden>按需移纸并重新生成</button>
-            <button class="pf-btn pf-btn-primary" id="downloadPenOnlyBtn">下载纯走笔 G-code（SD 卡）</button>
-            <button class="pf-btn pf-btn-ghost" id="downloadBtn">下载预览版 G-code</button>
+            <button class="pf-btn pf-btn-primary" id="downloadStudioJobBtn">下载 Studio 发送版（.gcode.3mf）</button>
+            <button class="pf-btn pf-btn-ghost" id="downloadPenOnlyBtn">下载纯走笔 G-code（SD 卡）</button>
+            <button class="pf-btn pf-btn-ghost" id="downloadBtn">下载 Studio 预览版（仅查看）</button>
             <button class="pf-btn pf-btn-ghost" id="copyBtn">复制预览版</button>
           </div>
           <div id="passButtons" style="display:none; margin-top:10px; gap:8px; flex-wrap:wrap;"></div>
@@ -1224,7 +1241,7 @@
 2. 「热床与摆放」默认选择紫金纸，可切换到普通网格。紫金纸字稿按 179 mm 横线、25 格对齐。纵向默认让顶横线贴住红色不可达区的下沿，也可切换到按底横线定位。字形大小按行调整，字底仍距下横线 0.5 mm。
 3. 实测笔尖在喷嘴前方的 Y 向距离，并填入「笔尖 Y 偏移」。预览淡红区域是笔尖无法到达的范围。固定行距的笔画超出范围时，页面会显示原因。
 4. 在「笔尖与抬落笔」里设置 Z 高度。回中时收起笔尖或先不装笔，等打印头到装笔点停留时，再让笔尖刚好触纸并锁紧。随后观察抬笔空走的边框。
-5. 在「G-code」里点「下载纯走笔 G-code（SD 卡）」，拷入 A1 microSD，从机身的「打印文件」打开。预览版用于查看刀路，包含供切片器预览使用的 E 参数。
+5. 在「G-code」里可选择 Studio 发送版或 SD 卡版。发送版是包含纯走笔指令的 .gcode.3mf，拖入 Studio 后使用「打印单盘」。SD 卡版是可从 A1 机身打开的 .gcode。Studio 预览版包含 E 参数，仅用于查看刀路。
 6. 在紫金纸选项下点击「生成纸张校准 G-code」，可单独下载校准文件。回中后，笔尖按预览中的 ① → ② → ① → ② 悬停，全程抬笔，每次默认停留 30 秒，到时自动继续。红黑等多色字稿在换色时会暂停。拔掉耗材，留意固件在换色暂停或恢复时可能有加热动作。
 7. 紫金纸参考图只用于背景预览。需要导出写字路径时，使用「导出 SVG（笔路）」。
 8. 同时导入多个 SVG，可按文件名顺序生成一份多页 G-code。选「读取全部 SVG 笔路」，在 G-code 页下载纯走笔版。每张写完后笔头抬起并暂停，换纸并确认对齐后，在 A1 机身按继续。每一页可单独预览。
@@ -1265,6 +1282,11 @@
 
   // ---------------- element refs ----------------
   const $ = (id) => document.getElementById(id);
+  for (const [id, value] of Object.entries(PEN_DEFAULTS)){
+    const field = $(id);
+    field.defaultValue = String(value);
+    field.valueAsNumber = value;
+  }
   const dropZone = $('dropZone'), fileInput = $('fileInput'), thumb = $('thumb');
   const traceBtn = $('traceBtn'), statusDot = $('statusDot'), statusText = $('statusText');
   const emptyState = $('emptyState'), consoleRow = $('consoleRow');
@@ -1530,7 +1552,10 @@
     const box = root.getAttribute('data-plotter-sheet') === 'fixed' && values.length === 4 &&
       values.every(Number.isFinite) && width > 0 && height > 0 ? {x,y,width,height} : null;
     const zijinUnits = readZijinUnits(root);
-    return {text, name, zijinUnits,
+    const rearCenteredA4 = !zijinUnits && box && textUnits > 0 && Number.isFinite(textUnits) &&
+      x === 0 && y >= 0 && width / textUnits === 210 && (y + height) / textUnits <= 297 &&
+      root.getAttribute('data-plotter-placement') === 'a4-rear-centered';
+    return {text, name, zijinUnits, rearCenteredA4,
       textUnits:Number.isFinite(textUnits) && textUnits > 0 ? textUnits : 0, box};
   }
 
@@ -1602,6 +1627,16 @@
     svgZijinUnits = source.zijinUnits;
     svgTextUnits = source.textUnits;
     svgSheetBox = source.box;
+    if (!sheet && source.rearCenteredA4){
+      $('paperProfile').value = 'plain';
+      $('placement').value = 'custom';
+      $('customX').value = ($('bedX').valueAsNumber - 210) / 2;
+      $('customY').value = $('bedY').valueAsNumber - (source.box.y + source.box.height) / source.textUnits;
+      $('scalePct').value = '100';
+      $('scalePctVal').textContent = '100';
+      $('secBed').open = true;
+      updatePlacementUI();
+    }
     if (svgZijinUnits){
       if (!sheet) $('paperProfile').value = 'zijin';
       $('secBed').open = true;
@@ -2957,8 +2992,10 @@
     }
     const bboxW = Math.max(1e-6, maxX-minX), bboxH = Math.max(1e-6, maxY-minY);
 
-    const backReserve = Math.max(margin, penOffsetY); // unreachable back strip
-    const frontMargin = placement === 'centered' ? margin : 0;
+    const machineY = fixedSvgMachineY(bedY, box);
+    const backReserve = Math.max(margin, bedY + penOffsetY - machineY);
+    const frontLimit = fixedSvgFrontLimit(box);
+    const frontMargin = placement === 'centered' ? margin : frontLimit;
     const availW = placement === 'centered' ? (bedX - margin*2) : (bedX - margin);
     const availH = bedY - backReserve - frontMargin;
 
@@ -2968,7 +3005,8 @@
     }
 
     const physicalScale = physicalUnits ? 1/physicalUnits : Infinity;
-    const scale = Math.min(availW/bboxW, availH/bboxH, physicalScale) * scalePct;
+    const fitScale = frontLimit < 0 && physicalUnits ? physicalScale : Math.min(availW/bboxW, availH/bboxH, physicalScale);
+    const scale = fitScale * scalePct;
     const drawW = bboxW*scale, drawH = bboxH*scale;
     if (!sheet){
       lastOutputDims = { w:drawW, h:drawH };
@@ -2982,7 +3020,7 @@
       offX = parseFloat($('customX').value) || 0;
       offY = parseFloat($('customY').value) || 0;
       offX = Math.max(0, Math.min(bedX - drawW, offX));
-      offY = Math.max(0, Math.min(bedY - penOffsetY - drawH, offY));
+      offY = Math.max(frontLimit, Math.min(customPaperYCeiling(bedY, penOffsetY, machineY) - drawH, offY));
       if (!sheet && !svgSheets.length){
         $('customX').value = offX.toFixed(1);
         $('customY').value = offY.toFixed(1);
@@ -3023,6 +3061,30 @@
   // paper Y the toolhead must sit penOffsetY further back: tool = paper + offset.
   function toToolheadXY(pt, penOffsetY){
     return { x: pt.x, y: pt.y + penOffsetY };
+  }
+
+  function fixedSvgFrontLimit(box){
+    if (!box || $('placement').value !== 'custom') return 0;
+    return Math.min(0, $('customY').valueAsNumber || 0);
+  }
+
+  function fixedSvgMachineY(bedY, box){
+    const limit = $('customMachineY').valueAsNumber;
+    return box && $('placement').value === 'custom' && Number.isFinite(limit) && limit > bedY ? limit : bedY;
+  }
+
+  function customPaperYCeiling(bedY, penOffsetY, machineY){
+    // In extended mode the fixed viewBox can include empty registration space.
+    // Check the actual strokes against the machine limit at export time.
+    return machineY > bedY ? bedY : bedY - penOffsetY;
+  }
+
+  function activeMachineY(bedY){
+    return usesZijinLayout() ? bedY : fixedSvgMachineY(bedY, svgSheetBox);
+  }
+
+  function unreachableBackDepth(bedY, offset){
+    return Math.max(0, Math.min(bedY, bedY + offset - activeMachineY(bedY)));
   }
 
   // Source-space bbox + the source-unit -> mm scale under current bed,
@@ -3101,7 +3163,8 @@
   }
 
   function previewBedDepth(bedY){
-    const overhang = usesZijinLayout() ? Math.max(0,-zijinGeometry().bottom) : 0;
+    const front = usesZijinLayout() ? zijinGeometry().bottom : fixedSvgFrontLimit(svgSheetBox);
+    const overhang = Math.max(0, -front);
     return bedY + (overhang > 0 ? overhang+3 : 0);
   }
 
@@ -3148,9 +3211,10 @@
     drawPreviewBedOutline(ctx,scale,bedY,guideCol);
 
     // pen-unreachable strip at the back (top of view)
-    if (penOffsetY > 0){
+    const backDepth = unreachableBackDepth(bedY, penOffsetY);
+    if (backDepth > 0){
       ctx.fillStyle = darkPaper ? 'rgba(255,100,80,0.10)' : 'rgba(170,60,40,0.09)';
-      ctx.fillRect(0, 0, vectorCanvas.width, penOffsetY * scale);
+      ctx.fillRect(0, 0, vectorCanvas.width, backDepth * scale);
     }
 
     // paths at true positions (paper y up -> canvas y down)
@@ -3407,9 +3471,9 @@
 
     // ---- SAFETY GUARDRAILS ----
     // Hard clamp every emitted coordinate to the machine's travel volume.
-    // Nothing in this file can command the toolhead outside [0..bedX] /
-    // [0..bedY] / [0..maxZ], regardless of upstream math.
-    const limX = parseFloat(bedX), limY = parseFloat(bedY), limZ = 250;
+    const limX = Number(bedX), bedDepth = Number(bedY), limZ = 250;
+    const limY = sheets ? Math.max(bedDepth, ...sheets.map(sheet => sheet.machineY ?? bedDepth))
+      : activeMachineY(bedDepth);
     let clamped = 0;
     const clampVal = (v, lo, hi) => {
       if (v < lo){ clamped++; return lo; }
@@ -3419,6 +3483,8 @@
     const safeXY = (pt) => ({ x: clampVal(pt.x, 0, limX), y: clampVal(pt.y, 0, limY) });
     const safeZUp = clampVal(penUpZ, 0, limZ);
     const safeZDown = clampVal(penDownZ, 0, limZ);
+    const parkZ = Math.min(limZ, safeZUp + END_EXTRA_LIFT_MM);
+    const parkFeed = Math.min(travelFeed, 1800);
 
     const allGroups = stages.flatMap(stage => stage.groups);
     const allPaths = allGroups.flatMap(group => group.paths);
@@ -3454,13 +3520,15 @@
     const zTravel = Math.abs(safeZUp - safeZDown);
     const holdCount = 1 + (withPauses ? allGroups.length - stages.length : 0);
     const holdMin = (holdSeconds/60) * holdCount;
-    const timeMin = drawDist/drawFeed + travelDist/travelFeed + totalPaths*2*(zTravel/zFeed) + holdMin;
+    const parkPos = toToolheadXY(prev, penOffsetY);
+    const parkMin = (parkZ - safeZUp)/zFeed + Math.hypot(parkPos.x, parkPos.y)/parkFeed;
+    const timeMin = drawDist/drawFeed + travelDist/travelFeed + totalPaths*2*(zTravel/zFeed) + holdMin + parkMin;
     const remainMin = Math.max(1, Math.ceil(timeMin));
 
     // fixed 0.4-nozzle profile (printer must be set to 0.4)
     const nozProf = { layer: 0.2, line: 0.42 };
     const E_PER_MM = (nozProf.line * nozProf.layer) / 2.405;
-    const lines = bambuFileHeader(bedX, bedY, timeMin, Math.max(safeZUp, safeZDown),
+    const lines = bambuFileHeader(bedX, bedY, timeMin, Math.max(parkZ, safeZDown),
       penOnly ? 0 : drawDist * E_PER_MM);
     lines.push('; Generated by Bambu A1 Plotter — image to pen-plotter G-code');
     lines.push('; https://github.com/Kenth06/Bambu-A1-Plotter');
@@ -3470,8 +3538,8 @@
     if (penOnly){
       lines.push('; Pen-only SD export: no extrusion commands. Open from the A1 screen.');
     } else {
-      lines.push('; NOTE: E values are viewer-compatibility tokens; with heaters off,');
-      lines.push('; cold-extrusion protection strips them. Do NOT preheat the nozzle.');
+      lines.push('; PREVIEW ONLY: E values are present for Studio visualization.');
+      lines.push('; For the A1, export the pen-only SD file or the Studio job package.');
     }
     lines.push('M73 P0 R' + remainMin);
     lines.push('G21 ; units: mm');
@@ -3580,7 +3648,13 @@
       });
     });
 
-    lines.push('G0 X0 Y0 F' + travelFeed + ' ; park (toolhead home-ish position)');
+    lines.push(
+      'G90 ; absolute positioning for parking',
+      'G1 Z' + parkZ.toFixed(2) + ' F' + zFeed + ' ; final lift above pen-up height',
+      'M400 ; wait for the lift before moving XY',
+      'G1 X0 Y0 F' + parkFeed + ' ; park at controlled speed',
+      'M400 ; wait for parking before ending the job',
+    );
     lines.push('M73 P100 R0');
     lines.push('M104 S0 ; hotend heater off (safety)');
     lines.push('M140 S0 ; bed heater off (safety)');
@@ -3614,10 +3688,27 @@
       return '请检查热床尺寸、笔尖 Y 偏移和纸张定位。';
     }
     const frontLimit = usesZijinShift() ? 0 : zijinGeometry().bottom;
-    return strokeBoundsIssue(mmPaths, bedX, bedY, offset, frontLimit);
+    return strokeBoundsIssue(mmPaths, bedX, bedY, offset, frontLimit, bedY, true);
   }
 
-  function strokeBoundsIssue(paths, bedX, bedY, offset, frontLimit = 0){
+  function writingExportIssue(){
+    const issue = zijinExportIssue();
+    const bedY = $('bedY').valueAsNumber;
+    const machineY = activeMachineY(bedY);
+    const frontLimit = fixedSvgFrontLimit(svgSheetBox);
+    if (issue || !(machineY > bedY || frontLimit < 0) || !mmPaths.length) return issue;
+    const bedX = $('bedX').valueAsNumber;
+    const offset = $('penOffsetY').valueAsNumber;
+    const up = $('penUpZ').valueAsNumber;
+    const down = $('penDownZ').valueAsNumber;
+    if (![bedX, bedY, offset, up, down].every(Number.isFinite) ||
+        bedX <= 0 || bedX > 256 || bedY <= 0 || bedY > 256 || down < 0 || up > 250 || up <= down){
+      return '请检查热床尺寸、笔尖偏移及抬落笔高度。';
+    }
+    return strokeBoundsIssue(mmPaths, bedX, bedY, offset, frontLimit, machineY);
+  }
+
+  function strokeBoundsIssue(paths, bedX, bedY, offset, frontLimit = 0, machineY = bedY, aligned = false){
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const path of paths){
       for (const pt of path){
@@ -3629,8 +3720,11 @@
       }
     }
     if (minY < Math.min(0, frontLimit)){
-      return frontLimit < 0 ? '最靠前的笔画超出紫金纸底横线，无法生成 G-code。'
-        : '最靠前的笔画超出热床前沿 ' + (-minY).toFixed(2) + ' mm，无法生成 G-code。';
+      if (frontLimit < 0){
+        return aligned ? '最靠前的笔画超出紫金纸底横线，无法生成 G-code。'
+          : '有笔画超出固定尺寸 SVG 的前沿，无法生成 G-code。';
+      }
+      return '最靠前的笔画超出热床前沿 ' + (-minY).toFixed(2) + ' mm，无法生成 G-code。';
     }
     if (minX < 0 || maxX > bedX || maxY > bedY){
       return '有笔画超出热床范围，无法生成 G-code。请核对摆放位置和床尺寸。';
@@ -3638,7 +3732,11 @@
     if (minY + offset < 0){
       return '最靠前的笔画超出 Y 行程 ' + (-(minY + offset)).toFixed(2) + ' mm，无法生成 G-code。';
     }
-    if (maxY + offset > bedY){
+    if (maxY + offset > machineY){
+      if (machineY > bedY){
+        return '笔路需要机头到达 Y=' + (maxY+offset).toFixed(2) + ' mm，超出填写的 Y 上限 ' +
+          machineY + ' mm。';
+      }
       return '当前笔尖 Y 偏移为 ' + offset + ' mm，有笔画超出 Y 行程。这页在此摆法下允许的最大正偏移约为 ' +
         (Math.floor((bedY-maxY)*100)/100).toFixed(2) + ' mm。请按笔夹实测值填写。';
     }
@@ -3689,7 +3787,7 @@
         !['drawFeed','travelFeed','zFeed'].every(id => $(id).valueAsNumber > 0)){
       throw new Error('请检查热床尺寸、笔尖偏移、抬落笔高度和运动速度。');
     }
-    const sheets = svgSheets.length ? svgSheets : [{zijinUnits:svgZijinUnits}];
+    const sheets = svgSheets.length ? svgSheets : [{zijinUnits:svgZijinUnits, box:svgSheetBox}];
     if (usesZijinPaper() && !zijinAlignsToReachableTop() &&
         sheets.some(sheet => sheet.zijinUnits) && !($('zijinBottom').valueAsNumber >= 0)){
       throw new Error('请检查紫金纸底横线位置。');
@@ -3710,14 +3808,15 @@
         const paths = groups.flatMap(group => group.paths);
         if (!paths.length) throw new Error('没有可写笔路。');
         const aligned = usesZijinPaper() && sheet.zijinUnits > 0;
+        const machineY = aligned ? bedY : fixedSvgMachineY(bedY, sheet.box);
         const shift = aligned && usesZijinShift();
         const stages = shift && needsZijinShift(paths) ? planZijinStages(groups) : [{groups}];
-        const frontLimit = aligned && !shift ? zijinGeometry().bottom : 0;
+        const frontLimit = aligned ? (shift ? 0 : zijinGeometry().bottom) : fixedSvgFrontLimit(sheet.box);
         for (const stage of stages){
-          const issue = strokeBoundsIssue(stage.groups.flatMap(group => group.paths),bedX,bedY,offset,frontLimit);
+          const issue = strokeBoundsIssue(stage.groups.flatMap(group => group.paths),bedX,bedY,offset,frontLimit,machineY,aligned);
           if (issue) throw new Error(issue);
         }
-        return {groups,stages};
+        return {groups,stages,machineY};
       } catch (error){
         if (!svgSheets.length) throw error;
         throw new Error('第 ' + (index+1) + ' 页，' + sheet.name + '：' + error.message);
@@ -3738,7 +3837,7 @@
     gcodeText.textContent = issue;
     gcodeText.dataset.raw = '';
     showShiftRecovery(issue);
-    ['downloadPenOnlyBtn','downloadBtn','copyBtn'].forEach(id => { $(id).disabled = true; });
+    ['downloadStudioJobBtn','downloadPenOnlyBtn','downloadBtn','copyBtn'].forEach(id => { $(id).disabled = true; });
     renderPassButtons([]);
     $(svgSheets.length ? 'svgBatchIssue' : 'paperNotice').textContent = issue;
   }
@@ -3763,18 +3862,18 @@
           ? summary + instructions + '\n以下为开头预览，下载或复制可获取完整 G-code。\n\n' + text.slice(0,15000)
           : text;
         gcodeText.dataset.raw = text;
-        ['downloadPenOnlyBtn','downloadBtn','copyBtn'].forEach(id => { $(id).disabled = false; });
+        ['downloadStudioJobBtn','downloadPenOnlyBtn','downloadBtn','copyBtn'].forEach(id => { $(id).disabled = false; });
         renderPassButtons([]);
       } catch (error){
         setBatchIssue(error.message);
       }
       return;
     }
-    const issue = zijinExportIssue();
+    const issue = writingExportIssue();
     $('paperNotice').textContent = issue;
     statusText.textContent = mmPaths.length + ' 笔已读取' +
       (issue ? ' · G-code 不可用' : mmGroups?.length > 1 ? ' · ' + mmGroups.length + ' 个颜色层' : '');
-    ['downloadPenOnlyBtn','downloadBtn','copyBtn'].forEach(id => { $(id).disabled = !!issue; });
+    ['downloadStudioJobBtn','downloadPenOnlyBtn','downloadBtn','copyBtn'].forEach(id => { $(id).disabled = !!issue; });
     if (issue){
       gcodeText.textContent = issue;
       gcodeText.dataset.raw = '';
@@ -3817,15 +3916,18 @@
       btn.appendChild(document.createTextNode('颜色 ' + (i+1) + ' ' + g.color));
       btn.addEventListener('click', () => {
         downloadText(gcodeFor([g], false).text,
-          'bambu-a1-plotter-pass' + (i+1) + '-' + g.color.replace('#','') + '.gcode');
+          'bambu-a1-plotter-pass' + (i+1) + '-' + g.color.replace('#','') + '-preview-only.gcode');
       });
       wrap.appendChild(btn);
     });
   }
 
   function downloadText(text, filename, type = 'text/plain'){
+    downloadBlob(new Blob([text], {type}), filename);
+  }
+
+  function downloadBlob(blob, filename){
     try {
-      const blob = new Blob([text], {type});
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -3837,7 +3939,7 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err){
       console.error('Download failed:', err);
-      alert('下载失败，可尝试复制预览版。');
+      alert('下载失败，请检查浏览器的下载设置。');
     }
   }
 
@@ -3850,31 +3952,190 @@
     downloadText(text, 'bambu-a1-zijin-calibration.gcode');
   });
 
-  $('downloadPenOnlyBtn').addEventListener('click', () => {
+  // Studio rejects a bare G-code file when no extrusion layer is present.
+  // A sliced 3MF with an empty model and a plate payload uses its job importer.
+  function storedStudioZip(files){
+    const encoder = new TextEncoder();
+    const crcTable = Uint32Array.from({length:256}, (_,index) => {
+      let value = index;
+      for (let bit=0; bit<8; bit++) value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0);
+      return value;
+    });
+    const local = [], directory = [];
+    let offset = 0, directorySize = 0;
+    for (const [name, value] of Object.entries(files)){
+      const key = encoder.encode(name);
+      const data = typeof value === 'string' ? encoder.encode(value) : value;
+      let crc = 0xffffffff;
+      for (const byte of data) crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 255];
+      crc = (crc ^ 0xffffffff) >>> 0;
+
+      const header = new DataView(new ArrayBuffer(30));
+      header.setUint32(0, 0x04034b50, true);
+      header.setUint16(4, 20, true);
+      header.setUint16(12, 33, true); // ZIP date: 1980-01-01
+      header.setUint32(14, crc, true);
+      header.setUint32(18, data.length, true);
+      header.setUint32(22, data.length, true);
+      header.setUint16(26, key.length, true);
+      local.push(header.buffer, key, data);
+
+      const entry = new DataView(new ArrayBuffer(46));
+      entry.setUint32(0, 0x02014b50, true);
+      entry.setUint16(4, 20, true);
+      // The shared ZIP fields occupy offsets 4..29 in the local header and 6..31 here.
+      new Uint8Array(entry.buffer, 6, 26).set(new Uint8Array(header.buffer, 4, 26));
+      entry.setUint32(42, offset, true);
+      directory.push(entry.buffer, key);
+      offset += header.byteLength + key.length + data.length;
+      directorySize += entry.byteLength + key.length;
+    }
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true);
+    end.setUint16(8, Object.keys(files).length, true);
+    end.setUint16(10, Object.keys(files).length, true);
+    end.setUint32(12, directorySize, true);
+    end.setUint32(16, offset, true);
+    return new Blob([...local, ...directory, end.buffer], {type:'application/zip'});
+  }
+
+  async function studioJobPackage(job){
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fafaf5';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = '#173957';
+    ctx.lineWidth = 1.2;
+    ctx.lineCap = ctx.lineJoin = 'round';
+    const paths = job.groups.flatMap(group => group.paths);
+    const offsetY = $('penOffsetY').valueAsNumber;
+    const bedX = $('bedX').valueAsNumber, bedY = $('bedY').valueAsNumber;
+    let left=Infinity, front=Infinity, right=-Infinity, back=-Infinity;
+    for (const path of paths){
+      ctx.beginPath();
+      for (const [i, point] of path.entries()){
+        const {x,y} = toToolheadXY(point, offsetY);
+        left=Math.min(left,x); front=Math.min(front,y);
+        right=Math.max(right,x); back=Math.max(back,y);
+        const px = 8 + 240*x/bedX, py = 248 - 240*y/Math.max(bedY, job.machineY);
+        if (i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+      }
+      ctx.stroke();
+    }
+    const png = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!png) throw new Error('无法生成 Studio 作业缩略图。');
+    const minuteCount = Number(job.text.match(/^M73 P0 R(\d+)/m)?.[1] || 0);
+    const pauseCount = (job.text.match(/^M400 U1\b/gm) || []).length;
+    const title = '<?xml version="1.0" encoding="UTF-8"?>\n';
+    const packageNs = 'http://schemas.openxmlformats.org/package/2006';
+    const bambuNs = 'http://schemas.bambulab.com/package/2021';
+    const version = '02.09.02.62';
+    const plateSettings = {
+      version, from:'project', name:'project_settings',
+      printer_model:'Bambu Lab A1', printer_settings_id:'Bambu Lab A1 0.4 nozzle',
+      printer_structure:'i3', printer_technology:'FFF', printer_variant:'0.4',
+      print_settings_id:'0.20mm Standard @BBL A1', default_print_profile:'0.20mm Standard @BBL A1',
+      filament_settings_id:['Bambu PLA Basic @BBL A1'], default_filament_profile:['Bambu PLA Basic @BBL A1'],
+      filament_type:['PLA'], filament_ids:['GFA00'], filament_colour:['#103B9E'],
+      nozzle_diameter:['0.4'], nozzle_volume_type:['Standard'], extruder_type:['Direct Drive'],
+      physical_extruder_map:['0'], filament_map:['1'], filament_volume_map:['0'],
+      printable_area:['0x0','256x0','256x256','0x256'], printable_height:'256', curr_bed_type:'Textured PEI Plate',
+    };
+    const plateAttributes = {
+      index:1, extruder_type:0, nozzle_volume_type:0, printer_model_id:'N2S',
+      nozzle_diameters:'0.4', timelapse_type:0, prediction:minuteCount*60, weight:0, pause_count:pauseCount,
+      outside:false, support_used:false, filament_maps:1, limit_filament_maps:0,
+    };
+    const xmlMap = values => Object.entries(values).map(([key,value]) =>
+      '<metadata key="' + key + '" value="' + value + '"/>').join('');
+
+    return storedStudioZip({
+      '[Content_Types].xml': title + '<Types xmlns="'+packageNs+'/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+        '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>' +
+        '<Default Extension="gcode" ContentType="text/x.gcode"/><Default Extension="png" ContentType="image/png"/></Types>',
+      '_rels/.rels': title + '<Relationships xmlns="'+packageNs+'/relationships">' +
+        '<Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>' +
+        '<Relationship Target="/Metadata/plate_1.png" Id="rel-2" Type="'+packageNs+'/relationships/metadata/thumbnail"/></Relationships>',
+      '3D/3dmodel.model': title +
+        '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:BambuStudio="'+bambuNs+'">' +
+        '<metadata name="Application">BambuStudio-'+version+'</metadata><metadata name="BambuStudio:3mfVersion">1</metadata>' +
+        '<resources/><build/></model>',
+      'Metadata/_rels/model_settings.config.rels': title + '<Relationships xmlns="'+packageNs+'/relationships">' +
+        '<Relationship Target="/Metadata/plate_1.gcode" Id="rel-1" Type="'+bambuNs+'/gcode"/></Relationships>',
+      'Metadata/project_settings.config': JSON.stringify(plateSettings),
+      'Metadata/model_settings.config': title + '<config><plate>' + xmlMap({
+        plater_id:1, plater_name:'Plotter', locked:false, filament_map_mode:'Auto For Flush',
+        filament_maps:1, filament_volume_maps:0, gcode_file:'Metadata/plate_1.gcode', thumbnail_file:'Metadata/plate_1.png',
+      }) + '</plate><assemble/></config>',
+      'Metadata/slice_info.config': title + '<config><header><header_item key="X-BBL-Client-Type" value="slicer"/>' +
+        '<header_item key="X-BBL-Client-Version" value="'+version+'"/></header><plate>' + xmlMap(plateAttributes) +
+        '<filament id="1" tray_info_idx="GFA00" type="PLA" color="#103B9E" used_m="0.00" used_g="0.00" ' +
+        'group_id="0" nozzle_diameter="0.40" volume_type="Standard" used_for_object="true" used_for_support="false" directly_used="true"/>' +
+        '<nozzle id="0" extruder_id="1" nozzle_diameter="0.4" volume_type="Standard"/>' +
+        '<layer_filament_lists><layer_filament_list filament_list="0" layer_ranges="0 0"/></layer_filament_lists></plate></config>',
+      'Metadata/plate_1.json': JSON.stringify({
+        bbox_all:[left,front,right,back], bbox_objects:[], bed_type:'textured_plate',
+        filament_colors:['#103B9E'], filament_ids:[0], first_extruder:0, first_layer_time:0,
+        is_seq_print:false, nozzle_diameter:0.4, version:2,
+      }),
+      'Metadata/plate_1.png': new Uint8Array(await png.arrayBuffer()),
+      'Metadata/plate_1.gcode': job.text,
+    });
+  }
+
+
+  function penOnlyJob(){
+    let filename, result, groups, machineY;
     if (plannedSheetExport()){
-      if (!batchPages){ alert('请先读取 SVG 笔路。'); return; }
-      const filename = svgSheets.length ? 'bambu-a1-多页纯走笔.gcode' : 'bambu-a1-紫金纸纯走笔.gcode';
-      downloadText(gcodeFor(null,true,true,batchPages).text, filename);
-      return;
+      if (!batchPages){ alert('请先读取 SVG 笔路。'); return null; }
+      filename = svgSheets.length ? 'bambu-a1-多页纯走笔.gcode' : 'bambu-a1-紫金纸纯走笔.gcode';
+      result = gcodeFor(null,true,true,batchPages);
+      groups = batchPages[0].groups;
+      machineY = batchPages[0].machineY;
+    } else {
+      if (writingExportIssue()) return null;
+      groups = currentGroups();
+      if (!groups.some(group => group.paths && group.paths.length)){
+        alert('请先读取笔路，再下载 G-code。');
+        return null;
+      }
+      const up = $('penUpZ').valueAsNumber;
+      const down = $('penDownZ').valueAsNumber;
+      if (!Number.isFinite(up) || !Number.isFinite(down) || down < 0 || up > 250 || up <= down){
+        alert('请填写 0–250 mm 的 Z 高度，并确保抬笔高于落笔。');
+        return null;
+      }
+      result = gcodeFor(groups, groups.length > 1, true);
+      filename = 'bambu-a1-pen-only.gcode';
+      machineY = activeMachineY($('bedY').valueAsNumber);
     }
-    if (zijinExportIssue()) return;
-    const groups = currentGroups();
-    if (!groups.some(group => group.paths && group.paths.length)){
-      alert('请先读取笔路，再下载 G-code。');
-      return;
-    }
-    const up = $('penUpZ').valueAsNumber;
-    const down = $('penDownZ').valueAsNumber;
-    if (!Number.isFinite(up) || !Number.isFinite(down) || down < 0 || up > 250 || up <= down){
-      alert('请填写 0–250 mm 的 Z 高度，并确保抬笔高于落笔。');
-      return;
-    }
-    const result = gcodeFor(groups, groups.length > 1, true);
-    if (/\b(?:NaN|Infinity)\b/.test(result.text)){
+    if (/\\b(?:NaN|Infinity)\\b/.test(result.text)){
       alert('请检查热床尺寸和运动参数。');
+      return null;
+    }
+    return {...result, filename, groups, machineY};
+  }
+
+  $('downloadPenOnlyBtn').addEventListener('click', () => {
+    const job = penOnlyJob();
+    if (job) downloadText(job.text, job.filename);
+  });
+
+  $('downloadStudioJobBtn').addEventListener('click', async () => {
+    const job = penOnlyJob();
+    if (!job) return;
+    if (job.clamped){
+      alert('有坐标超出行程，请先检查笔尖偏移和摆放。');
       return;
     }
-    downloadText(result.text, 'bambu-a1-pen-only.gcode');
+    try {
+      downloadBlob(await studioJobPackage(job), job.filename + '.3mf');
+    } catch (error){
+      console.error('Studio job packaging failed:', error);
+      alert('无法生成 Studio 发送版。');
+    }
   });
 
   $('downloadBtn').addEventListener('click', () => {
@@ -3888,7 +4149,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'bambu-a1-plotter-plot.gcode';
+      a.download = 'bambu-a1-studio-preview-only.gcode';
       a.style.display = 'none';
       document.body.appendChild(a);
       a.click();
@@ -4065,9 +4326,9 @@
     // View orientation: BACK of plate at the TOP. Y0 = FRONT = bottom.
     const toStage = (pt) => ({ x: pt.x*scale, y: (bedY - pt.y)*scale });
 
-    // ---- pen-unreachable strip (BACK of bed: paper Y > bedY-penOffsetY, at top) ----
-    if (penOffsetY > 0){
-      const stripBottom = penOffsetY * scale; // canvas rows 0..stripBottom = back strip
+    const backDepth = unreachableBackDepth(bedY, penOffsetY);
+    if (backDepth > 0){
+      const stripBottom = backDepth * scale;
       ctx.fillStyle = darkPaper ? 'rgba(255,100,80,0.10)' : 'rgba(170,60,40,0.09)';
       ctx.fillRect(0, 0, simCanvas.width, stripBottom);
       ctx.strokeStyle = faintCol;
@@ -4080,7 +4341,7 @@
       ctx.setLineDash([]);
       ctx.fillStyle = guideCol;
       ctx.font = '10px "Microsoft YaHei UI", sans-serif';
-      ctx.fillText('笔尖不可达区（' + penOffsetY + 'mm)', 6, Math.max(12, stripBottom - 5));
+      ctx.fillText('笔尖不可达区（' + backDepth.toFixed(1) + 'mm)', 6, Math.max(12, stripBottom - 5));
     }
 
     // ---- origin / pen-pause marker: pen at paper (0,0) = plate FRONT-LEFT ----
@@ -4302,6 +4563,7 @@
   function updatePlacementUI(){
     const custom = $('placement').value === 'custom';
     $('customPlaceRow').style.display = custom ? 'flex' : 'none';
+    $('customTravelRow').style.display = custom ? 'block' : 'none';
     simCanvas.style.cursor = custom ? 'move' : 'default';
     vectorCanvas.style.cursor = custom ? 'move' : 'default';
   }
@@ -4320,7 +4582,7 @@
     renderVector();
     drawSimFrame();
   });
-  ['customX','customY'].forEach(id => {
+  ['customX','customY','customMachineY'].forEach(id => {
     $(id).addEventListener('change', () => {
       if (!tracedPaths) return;
       if (!rebuildMm()) return;
@@ -4362,7 +4624,8 @@
       const w = lastOutputDims ? lastOutputDims.w : 0;
       const h = lastOutputDims ? lastOutputDims.h : 0;
       const nx = Math.max(0, Math.min(bedX - w, dragState.baseX + dxMm));
-      const ny = Math.max(0, Math.min(bedY - penOffsetY - h, dragState.baseY + dyMm));
+      const ceiling = customPaperYCeiling(bedY, penOffsetY, activeMachineY(bedY));
+      const ny = Math.max(fixedSvgFrontLimit(svgSheetBox), Math.min(ceiling - h, dragState.baseY + dyMm));
       $('customX').value = nx.toFixed(1);
       $('customY').value = ny.toFixed(1);
       // light-weight live move: translate the snapshot, defer full rebuild
